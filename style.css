@@ -503,7 +503,7 @@ h2.hand { font-weight: 600; font-size: 20px; padding-bottom: 6px; }
 .key-screen h1 { margin: 0; font-size: 22px; }
 .key-screen label { display: grid; gap: 4px; font-weight: 500; }
 .key-screen input { font: inherit; font-size: 16px; padding: 10px; border: 1px solid #b8b4a4; border-radius: 6px; background: #fff; color: inherit; width: 100%; }
-.key-screen button { font: inherit; font-weight: 600; min-height: 46px; border: 0; border-radius: 8px; background: #1f6b52; color: #fff; }
+.key-screen button { font: inherit; font-weight: 600; min-height: 46px; padding: 0 16px; text-align: center; border: 0; border-radius: 8px; background: #1f6b52; color: #fff; }
 .key-screen ol { margin: 6px 0; padding-left: 22px; }
 .key-screen .problem { color: #a3211c; margin: 0; }
 .play.is-loading { opacity: .5; }
