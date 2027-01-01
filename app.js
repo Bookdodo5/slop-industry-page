@@ -8,6 +8,7 @@ import { isDragging, whenDragEnds } from "./drag.js";
 import { guidesGroup } from "./guides.js";
 import { channelsView, kitView } from "./kit.js";
 import { makingGroup } from "./making.js";
+import { activityGroup } from "./activity.js";
 import { face, ideasLayout, ideasView, noteCount, openNewNote, setUpChannelOptions, showAsBoard, shownStage } from "./notes.js";
 import { daysStrip, planGroups } from "./plan.js";
 import { closeSheet, drawSheet, markOpen, openKey } from "./sheet.js";
@@ -26,7 +27,7 @@ function place() {
 }
 
 const VIEWS = {
-  home: () => [daysStrip(), el("div", { className: "home-columns" }, el("div", {}, planGroups()), el("div", {}, makingGroup(), guidesGroup()))],
+  home: () => [activityGroup(), daysStrip(), el("div", { className: "home-columns" }, el("div", {}, planGroups()), el("div", {}, makingGroup(), guidesGroup()))],
   ideas: ({ channel }) => ideasView(channel),
   videos: ({ channel }) => videosView(channel),
   kit: ({ channel }) => channel ? kitView(channel) : channelsView(),

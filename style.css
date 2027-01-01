@@ -606,3 +606,19 @@ body[data-view=key] :is(#places, #top) { display: none; }
 }
 @media (max-width: 600px) { .rule .cells { grid-auto-flow: row; gap: 2px; } }
 #sheet .sheet-tape + h2 { margin-top: 12px; clear: both; }
+
+/* Latest work from the canonical shared log (all agents and task kinds). */
+.agent-activity { margin: 0 0 14px; }
+.agent-activity-row { padding: 12px 14px; overflow-wrap: anywhere; }
+.agent-activity-row.latest { border-left: 4px solid var(--board); padding-left: 10px; }
+.agent-activity-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 10px; margin-bottom: 7px; }
+.agent-activity-meta strong { font-weight: 600; }
+.agent-activity-status { color: var(--board); background: #e5f0e8; border-radius: 5px; padding: 2px 7px; font-size: 13px; font-weight: 500; }
+.agent-activity-meta time { margin-left: auto; color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.agent-activity-work { font-weight: 500; }
+.agent-activity-next { margin-top: 5px; color: var(--soft); font-size: 14px; }
+.agent-activity-history summary { cursor: pointer; padding: 10px 14px; color: var(--board); font-weight: 500; }
+.agent-activity-history article { border-top: 1px solid var(--line); }
+.agent-activity-message { padding: 14px; }
+.agent-activity-source { color: #365446; font-size: 12px; margin: 4px 3px 0; }
+@media (max-width: 480px) { .agent-activity-meta time { flex-basis: 100%; margin-left: 0; } }
