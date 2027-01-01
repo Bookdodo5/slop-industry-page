@@ -6,30 +6,30 @@ import { channelDocs, docAt, inline, linesOf, plainWords, sharedDocs, under, wri
 import { face } from "./notes.js";
 import { drawSheet, openSheet } from "./sheet.js";
 
-// Thai names for the headings the files use most. Any other heading shows as it is written.
-const NAMES = { Writing: "เขียนบท", "Video engine": "เอนจินวิดีโอ", format: "รูปแบบ", story: "โครงเรื่อง", tone: "น้ำเสียง", ending: "ตอนจบ", limits: "ข้อห้าม", facts: "ข้อมูลจริง", examples: "บทตัวอย่าง",
-  state: "ถึงไหนแล้ว", look: "ภาพ", cast: "คนและฉาก", voices: "เสียงพากย์", movement: "การเคลื่อนไหว", camera: "กล้อง", sound: "เสียงประกอบ", subtitles: "ซับ", reuse: "ใช้ซ้ำ", recipe: "ขั้นตอนและไฟล์" };
-const HALF = { Writing: "writing", "Video engine": "engine" };
+// The headings that every channel's guide has, by the side they stand on, with their Thai names. Any other heading shows as it is written.
+const HALVES = {
+  writing: { name: "เขียนบท", topics: { Limits: "ข้อห้าม", Writing: "บท" } },
+  engine: { name: "เอนจินวิดีโอ", topics: { Picture: "ภาพ", Characters: "ตัวละคร", Voice: "เสียงพากย์", "Make a video": "ขั้นตอน", "Not decided": "ยังไม่ตัดสินใจ" } },
+};
+const NAMES = { ...HALVES.writing.topics, ...HALVES.engine.topics, "What is here": "มีอะไรในโฟลเดอร์" };
 const nameOf = name => NAMES[name] ?? name;
-const halfOf = key => HALF[key.split("/").find(name => HALF[name])] ?? "writing";
+const halfOf = key => key.split("/").some(name => name in HALVES.engine.topics) ? "engine" : "writing";
 
 /* ---------- in the kit ---------- */
 export function workshopView(channel) {
   const docs = channelDocs(channel);
-  const halves = docs.flatMap(doc => doc.sections.filter(section => section.level === 2 && HALF[section.name]).map(section => half(channel, doc, section)));
-  const others = docs.filter(doc => !doc.sections.some(section => section.level === 2 && HALF[section.name]));
+  const halves = Object.entries(HALVES).map(([half, { name, topics }]) => [half, name, docs.flatMap(doc => doc.sections.filter(section => section.name in topics && section.level === 2).map(section => topic(channel, doc, section)))]).filter(([, , topics]) => topics.length);
   return el("section", { className: "workshop", id: "workshop", ...lookOf(channel) },
-    el("h2", {}, "วิธีทำคลิป"), halves.length > 0 && el("div", { className: "halves" }, halves),
-    el("div", { className: "writing-half files" }, docList("ไฟล์ของช่องนี้", others, channel), docList("ของทุกช่อง อ่านตามลำดับนี้", sharedDocs(channel), channel)));
+    el("h2", {}, "วิธีทำคลิป"),
+    halves.length > 0 && el("div", { className: "halves" }, halves.map(([half, name, topics]) => el("div", { className: half + "-half" }, el("h3", {}, name), el("div", { className: "topics" }, topics)))),
+    el("div", { className: "writing-half files" }, docList("ไฟล์ของช่องนี้", docs, channel), docList("ของทุกช่อง อ่านตามลำดับนี้", sharedDocs(channel), channel)));
 }
 const docList = (name, docs, channel) => docs.length > 0 && el("div", {}, el("h3", {}, name),
   docs.map(doc => button([doc.title, icon("more")], () => openDoc(doc.path, { channel }), "shared-button")));
 
-const half = (channel, doc, section) => el("div", { className: HALF[section.name] + "-half" }, el("h3", {}, nameOf(section.name)),
-  el("div", { className: "topics" }, under(doc, section.key).filter(one => one.rows.length).map(topic =>
-    el("button", { type: "button", className: "topic " + topic.name, "data-key": `${halfOf(topic.key)}/${doc.path}/${topic.key}`, onclick: () => openDoc(doc.path, { channel, key: topic.key }) },
-      el("span", { className: "label" }, nameOf(topic.name)),
-      el("span", { className: "own" }, topic.rows.map(line => el("span", { className: line.isOpen ? "one undecided" : "one" }, inline(line.words))))))));
+const topic = (channel, doc, section) => el("button", { type: "button", className: "topic", "data-key": `${halfOf(section.key)}/${doc.path}/${section.key}`, onclick: () => openDoc(doc.path, { channel, key: section.key }) },
+  el("span", { className: "label" }, nameOf(section.name)),
+  el("span", { className: "own" }, linesOf(under(doc, section.key)).map(line => el("span", { className: section.name === "Not decided" ? "one undecided" : "one" }, inline(line.words)))));
 
 /* ---------- the paper that comes up: a file, or one heading of it ---------- */
 let openLine = "";

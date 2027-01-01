@@ -4,7 +4,7 @@ import * as store from "./store.js";
 import { el } from "./helpers.js";
 import { library } from "./data.js";
 
-const CHANNEL_FILES = ["README.md", "how-it-is-made.md", "style.md", "voice.md"];
+const CHANNEL_FILES = ["README.md"];
 const kept = new Map(); // path -> { text, doc }, so that a file is read again only when it changed
 
 export function docAt(path) {
@@ -20,7 +20,7 @@ export function sharedDocs(channel) {
   const isOthers = path => channel && library.channels.some(one => one !== channel && path.endsWith(`-${one.s}.md`));
   const first = `${store.textAt("AGENTS.md") ?? ""}\n${store.textAt("README.md") ?? ""}`;
   const place = path => (first.indexOf(path) + 1) || (first.indexOf(path.replace(/^common\//, "")) + 1) || 1e9;
-  return store.guidePaths().filter(path => !path.startsWith("channels/") && !isOthers(path) && path !== "README.md" && !/README\.md$/.test(path.replace(/^(common\/)?writing\//, ""))
+  return store.guidePaths().filter(path => !path.startsWith("channels/") && !isOthers(path) && path !== "README.md" && !/WORK-LOG/.test(path) && !/README\.md$/.test(path.replace(/^(common\/)?writing\//, ""))
     && (!/^(common\/)?docs\//.test(path) || place(path) < 1e9))
     .sort((a, b) => place(a) - place(b) || (a < b ? -1 : 1)).map(docAt);
 }
