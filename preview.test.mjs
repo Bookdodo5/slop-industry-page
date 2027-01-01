@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { previewOf, reviewPreview, readyReviews, reviewState, reviewIdentity, matchesReview, canReview, reviewTime } from "./preview.js";
+const link = "https://chatgpt.com/library?file_id=example";
+const media = "media/v/example.mp4";
+assert.deepEqual(previewOf(link), {type:"library",url:link});
+assert.deepEqual(previewOf(media), {type:"media",path:media});
+for (const invalid of ["javascript:alert(1)","http://chatgpt.com/x","https://someone.example/x","https://chatgpt.com.evil.example/x","https://user@chatgpt.com/x","media/../x.mp4","media//x.mp4","media/x.html",{},null]) assert.equal(previewOf(invalid),null);
+const old={step:"Ready",preview:link,version:"v1"};
+assert.equal(reviewPreview(old,{note:"QC note"}),link);
+assert.equal(reviewPreview(old,{preview:media}),media);
+assert.equal(reviewPreview(old,{step:"Fixing"}),"");
+assert.equal(reviewPreview(old,{step:"Approved"}),"");
+assert.equal(reviewPreview(old,{step:"Ready",ver:"v2"}),"");
+assert.equal(reviewPreview(old,{ver:"v2"}),"");
+assert.equal(reviewPreview({step:"Fixing"},{step:"Ready",preview:link}),link);
+assert.equal(reviewPreview({step:"Fixing"},{preview:link}),"");
+assert.equal(reviewPreview(old,{preview:""}),"");
+assert.deepEqual(readyReviews([old,{step:"Fixing",preview:link},{step:"Approved",preview:link}]),[old]);
+console.log("Review preview tests passed");
+
+const state = { ...old, ...reviewState({step:"Fixing"},{step:"Ready",ver:"v1",preview:link},"ready-1"),step:"Ready" };
+assert.equal(canReview(state),true);
+assert.equal(matchesReview(state,{step:"Approved",review:reviewIdentity(state)}),true);
+assert.equal(matchesReview({...state,version:"v2"},{step:"Approved",review:reviewIdentity(state)}),false);
+assert.equal(matchesReview({...state,step:"Fixing"},{step:"Approved",review:reviewIdentity(state)}),false);
+assert.equal(matchesReview({...state,reviewSource:"ready-2"},{step:"Approved",review:reviewIdentity(state)}),false);
+assert.equal(reviewState(state,{note:"more context"},"note-1").reviewSource,"ready-1");
+assert(reviewTime("2027-01-02T04:20:05.123") > reviewTime("2027-01-02T04:20"));

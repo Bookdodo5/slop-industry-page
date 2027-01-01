@@ -4,6 +4,7 @@
 import { toast } from "./helpers.js";
 import * as store from "./store.js";
 import { swapLines } from "./docs.js";
+import { canReview, matchesReview, reviewIdentity, reviewState, reviewTime } from "./preview.js";
 
 // Highlights are cut from a main video, so they stand in that video's own list and are never counted as videos.
 export const library = { channels: [], videos: [], highlights: [], groups: {}, pages: [] };
@@ -142,6 +143,15 @@ export const changeNote = (id, changes, message) => save("ideas", id, changes, {
   message, undo: ((old) => () => changeNote(id, old))(oldValues(changes, noteWithId(id)?.saved)), retry: () => changeNote(id, changes, message),
 });
 
+export async function orderProduction(note, feedback) {
+  const requestId = "owner-order-" + store.newId();
+  await store.saveOwnerOrder(note.id, (login, current) => {
+    if (current.stage !== "picked" || current.productionRequest || !current.channel || current.text !== note.saved.text || current.channel !== note.saved.channel) throw new store.Problem("changed order");
+    return { productionRequest: { requestId, requestedAt: new Date().toISOString(), requestedBy: login, note: String(feedback ?? "").trim(), state: "queued" } };
+  });
+  redraw();
+}
+
 // Returns the texts that could not be saved, so their words can stay in the box.
 export async function addNotes(texts, fields) {
   const now = Date.now();
@@ -189,8 +199,8 @@ export function bangkokTime(text) {
 }
 
 function readProgress(batches, updates) {
-  const inOrder = updates.filter(update => bangkokTime(update.at))
-    .sort((a, b) => bangkokTime(a.at) - bangkokTime(b.at) || (a.id < b.id ? -1 : 1));
+  const inOrder = updates.filter(update => reviewTime(update.at))
+    .sort((a, b) => reviewTime(a.at) - reviewTime(b.at) || (a.id < b.id ? -1 : 1));
   return batches.map(batch => readBatch(batch, inOrder.filter(update => update.batch === batch.id)))
     .sort((a, b) => b.ordered - a.ordered || (a.id < b.id ? -1 : 1));
 }
@@ -198,9 +208,9 @@ function readProgress(batches, updates) {
 function readBatch(batch, updates) {
   const channel = library.channels.find(one => one.n === batch.channel);
   const videos = (batch.videos ?? []).map((title, index) => {
-    const video = { id: `${batch.id}-${index + 1}`, title: String(title), channel, step: "Script", place: 0, changed: bangkokTime(batch.ordered) };
+    const video = { id: `${batch.id}-${index + 1}`, batch: batch.id, number: index + 1, agent: String(batch.agent ?? ""), recordedBy: String(batch.by ?? ""), title: String(title), channel, step: "Script", place: 0, changed: bangkokTime(batch.ordered) };
     for (const update of updates) applyUpdate(video, update, index + 1);
-    if (batch.closed) Object.assign(video, { step: "Approved", place: 6, note: "" });
+    if (batch.closed) Object.assign(video, { step: "Approved", place: 6, note: "", preview: "", reviewSource: "" });
     return video;
   });
   const lines = updates.filter(update => update.line != null);
@@ -209,17 +219,36 @@ function readBatch(batch, updates) {
 
 function applyUpdate(video, update, number) {
   const news = update.v?.[number] ?? update.v?.all;
-  if (!news) return;
+  if (!news || !matchesReview(video, news)) return;
   if (STEPS.includes(news.step)) video.place = STEPS.indexOf(news.step);
   else if (news.step === "Fixing") video.place = STEPS.indexOf("Check"); // Stuck stays at the step it was on
   Object.assign(video, {
+    ...reviewState(video, news, update.id),
+    agent: news.agent === undefined ? video.agent : String(news.agent),
+    recordedBy: String(update.by ?? video.recordedBy ?? ""),
     step: news.step ?? video.step,
     count: Number(news.n) || 0,
     total: Number(news.of) || 0,
     note: String(news.note ?? ""),
-    version: String(news.ver ?? ""),
     changed: bangkokTime(update.at),
   });
+}
+
+// Only the authenticated repo owner's deliberate action may submit an exact-version review.
+export async function submitReview(video, decision, note) {
+  if (!canReview(video) || !["Approved", "Fixing"].includes(decision)) throw new store.Problem("changed review");
+  const words = String(note ?? "").trim();
+  if (decision === "Fixing" && !words) throw new store.Problem("review note");
+  const identity = reviewIdentity(video);
+  const id = "owner-review-" + store.newId();
+  await store.saveOwnerReview(id, login => {
+    readAll();
+    const current = live.batches.flatMap(batch => batch.videos).find(one => one.id === video.id);
+    const news = { step: decision, ver: identity.version, note: words || "Owner approved this exact preview version in dashboard. Not posted.", review: { ...identity, requestId: id, requestedBy: login, requestedAt: new Date().toISOString() } };
+    if (!current || !matchesReview(current, news)) throw new store.Problem("changed review");
+    return { batch: video.batch, at: new Date(Date.now() + 7 * 3600000).toISOString().slice(0, -1), v: { [video.number]: news } };
+  });
+  redraw();
 }
 
 /* ---------- the repository's guides: lines of a file become other lines ---------- */

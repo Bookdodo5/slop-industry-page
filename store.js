@@ -257,6 +257,45 @@ async function write(path, before, changes, time, isNew) {
   throw new Problem("moved");
 }
 
+// The public dashboard does not infer approval from playback. Use the actual repository owner's GitHub identity,
+// and record the new status only after the private write succeeds. Read-only tokens never mutate local state.
+export function saveOwnerReview(id, create) {
+  const task = line.then(async () => {
+    if (way?.name !== "github") throw new Problem("review owner");
+    const login = await way.who();
+    if (!login || login.toLowerCase() !== way.repo.split("/")[0].toLowerCase()) throw new Problem("review owner");
+    await refresh();
+    const data = { ...create(login), by: login, updated: new Date().toISOString() };
+    const path = `data/updates/${id}.json`;
+    const sha = await way.put(path, JSON.stringify(data, null, 1) + "\n", undefined, "Owner review of exact video version");
+    records.set(path, { sha, data });
+    wroteAt.set(path, Date.now());
+    keepAll();
+  });
+  line = task.catch(() => {});
+  return task;
+}
+
+// Queue a production order against the exact picked idea, using its current blob SHA.
+export function saveOwnerOrder(id, create) {
+  const task = line.then(async () => {
+    if (way?.name !== "github") throw new Problem("review owner");
+    const login = await way.who();
+    if (!login || login.toLowerCase() !== way.repo.split("/")[0].toLowerCase()) throw new Problem("review owner");
+    await refresh();
+    const path = `data/ideas/${id}.json`;
+    const current = records.get(path);
+    if (!current?.sha) throw new Problem("changed order");
+    const data = { ...current.data, ...create(login, current.data), by: login, updated: new Date().toISOString() };
+    const sha = await way.put(path, JSON.stringify(data, null, 1) + "\n", current.sha, "Queue owner production order");
+    records.set(path, { sha, data });
+    wroteAt.set(path, Date.now());
+    keepAll();
+  });
+  line = task.catch(() => {});
+  return task;
+}
+
 // Changes the text of a guide. edit gets the newest text and says the new one, or null when its place is gone.
 export function saveFile(guide, edit, message) {
   const path = "repo/" + guide;

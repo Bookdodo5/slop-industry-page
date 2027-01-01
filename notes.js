@@ -1,6 +1,6 @@
 // Ideas. In the list each one is a line or two. A tap opens the whole paper, where every part of it can be changed.
 import { byId, button, choice, el, finishTyping, icon, iconButton, picture, toast, writingBox } from "./helpers.js";
-import { STAGES, addNotes, changeNote, colourOf, dropNote, library, live, lookOf, noteWithId, putBack } from "./data.js";
+import { STAGES, addNotes, changeNote, colourOf, dropNote, library, live, lookOf, noteWithId, orderProduction, putBack } from "./data.js";
 import { closeSheet, openSheet } from "./sheet.js";
 import { makeDraggable } from "./drag.js";
 
@@ -104,6 +104,29 @@ export const openNote = id => openSheet("note/" + id, () => {
   return note && noteSheet(note);
 });
 
+function productionOrder(note) {
+  const previous = note.saved.productionRequest;
+  if (previous) return el("div", { className: "review-panel" }, el("p", { className: "review-badge" }, `Production request: ${previous.state ?? "recorded"}`), previous.note && el("p", {}, previous.note));
+  if (note.saved.stage !== "picked" || !note.channel) return null;
+  const feedback = el("textarea", { className: "review-note", rows: 2, placeholder: "Production directions (optional)", "aria-label": "Production order note" });
+  const response = el("p", { role: "status", className: "review-result soft" });
+  const copy = el("textarea", { className: "review-note", rows: 3, readOnly: true, hidden: true, "aria-label": "Copy order to Dot" });
+  const send = button("Confirm order", async () => {
+    feedback.blur();
+    send.disabled = true;
+    response.textContent = "Saving signed production request…";
+    copy.hidden = true;
+    try { await orderProduction(note, feedback.value); response.textContent = "Queued. No production or posting has started."; }
+    catch (problem) {
+      response.textContent = problem.code === "changed order" || problem.code === "moved" ? "Idea or request has changed. Reopen it before ordering." : "Order not saved. Owner GitHub write access is required; copy the request to Dot instead.";
+      copy.value = `Please order production for picked idea ${note.id}: ${note.text} (${note.channel?.n}). ${feedback.value.trim()} Do not post.`;
+      copy.hidden = false;
+    } finally { send.disabled = false; }
+  }, "review-action review-approve");
+  return el("details", { className: "production-order review-panel" }, el("summary", { className: "review-badge" }, "Order production"),
+    el("p", { className: "soft" }, "Queue this selected idea for an agent. The order does not approve a video or authorize publication."), feedback, send, response, copy);
+}
+
 const noteSheet = note => [
   el("div", { className: "sheet-tape", style: colourOf(note.channel) }, face(note.channel),
     choice({ "aria-label": "ช่อง", onchange: event => changeNote(note.id, { channel: event.target.value }, "ย้ายช่องแล้ว") }, channelOptions, note.channel?.n ?? "")),
@@ -114,6 +137,7 @@ const noteSheet = note => [
   el("div", { className: "segments", role: "group", "aria-label": "สถานะ" }, Object.entries(STAGES).map(([stage, label]) =>
     el("button", { type: "button", "aria-pressed": String(note.stage === stage), onclick: () => note.stage !== stage && moveToStage(note, stage) }, label))),
   writingBox("รายละเอียด", note.note, words => changeNote(note.id, { note: words }, "บันทึกแล้ว"), "details"),
+  productionOrder(note),
   el("div", { className: "sheet-foot" },
     writingBox("ใครคิด", note.from, words => changeNote(note.id, { from: words }, "บันทึกแล้ว"), "from"),
     button([icon("pin"), note.pin ? "เลิกปักหมุด" : "ปักหมุด"], () => changeNote(note.id, { pin: !note.pin }, note.pin ? "เลิกปักหมุดแล้ว" : "ปักหมุดแล้ว"), "quiet")),
