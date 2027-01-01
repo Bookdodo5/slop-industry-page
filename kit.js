@@ -7,7 +7,12 @@ import { openPlan, rhythmWords } from "./plan.js";
 import { workshopView } from "./workshop.js";
 import { guideContent } from "./guides.js";
 
-export const isSocial = channel => Boolean(channel.bio); // has no YouTube
+const verifiedProfiles = channel => Object.entries(channel.liveProfiles ?? {}).filter(([, p]) => p.status === "verified");
+export const isSocial = channel => channel.liveProfiles?.YouTube?.status !== "verified";
+const primaryHandle = channel => {
+  const profile = channel.liveProfiles?.YouTube?.status === "verified" ? channel.liveProfiles.YouTube : verifiedProfiles(channel)[0]?.[1];
+  return profile?.handle ? "@" + profile.handle.replace(/^@/, "") : "";
+};
 export const kitId = (channel, english) => `${channel.s}-${english.toLowerCase().replaceAll(" ", "-")}`;
 const bannerOf = channel => picture([`media/s/${channel.s}-banner.jpg`, `media/img/${channel.s}-banner.jpg`], "", "banner");
 
@@ -29,16 +34,10 @@ const uploadTexts = channel => present([
   ["คีย์เวิร์ด", "keywords", channel.k],
   ["น้ำเสียงเวลาโพสต์", "posting voice", channel.x.voice],
 ]);
-// Pasted once, when the channel is set up.
-const pageTexts = channel => present([
-  ...isSocial(channel)
-    ? [["ไบโอไทย", "Thai bio", channel.bio], ["ไบโออังกฤษ", "English bio", channel.bioen], ["คำอธิบาย Facebook ไทย", "Thai Facebook description", channel.th], ["คำอธิบาย Facebook อังกฤษ", "English Facebook description", channel.de]]
-    : [["คำอธิบายช่อง ไทย", "Thai description", channel.th], ["คำอธิบายช่อง อังกฤษ", "English description", channel.de]],
-  ["ข้อความ Facebook", "Facebook text", channel.x.fb],
-  ["ไบโอ Instagram", "Instagram bio", channel.x.ig],
-]);
-const nameTexts = channel => present([["ชื่อช่อง", "name", channel.n], ["ชื่ออังกฤษ", "English name", channel.en]]);
-const handleTexts = channel => channel.h.map((handle, index) => [index ? `แฮนเดิลสำรอง ${index}` : "แฮนเดิล", index ? `spare handle ${index}` : "handle", handle]);
+// Only verified platform profiles are the source for current descriptions.
+const pageTexts = channel => verifiedProfiles(channel).map(([platform, profile]) =>
+  [platform + " · คำอธิบายจริง", "live " + platform + " description", profile.description || "(ไม่มีคำอธิบาย)"]);
+const nameTexts = channel => present([["ชื่อแบรนด์ (เป้าหมาย)", "brand name", channel.n], ["ชื่ออังกฤษของแบรนด์ (เป้าหมาย)", "English brand name", channel.en]]);
 const playlistTexts = channel => channel.x.pl.flatMap(([name, text], index) => {
   const list = isSocial(channel) ? "ไฮไลต์" : "เพลย์ลิสต์";
   return [[`${list} ${index + 1}`, `playlist highlight ${index + 1} name`, name], [`คำอธิบาย${list} ${index + 1}`, `playlist highlight ${index + 1} description`, text]];
@@ -46,7 +45,7 @@ const playlistTexts = channel => channel.x.pl.flatMap(([name, text], index) => {
 const settings = channel => isSocial(channel) ? [["หมวด", channel.cat]] : [
   ["การมองเห็น", "ส่วนตัว"], ["หมวด", channel.cat], ["ภาษา", "ไทย"], ["แท็ก", "ใช้คีย์เวิร์ดของช่อง"], ["คอมเมนต์", "เปิด แต่พักอันที่ไม่เหมาะสมไว้ตรวจ"], ["สำหรับเด็ก", "ไม่ใช่"],
 ];
-export const kitTexts = channel => [...nameTexts(channel), ...handleTexts(channel), ...uploadTexts(channel), ...pageTexts(channel), ...playlistTexts(channel), ...present([["โน้ต", "good to know note", channel.note]])];
+export const kitTexts = channel => [...nameTexts(channel), ...uploadTexts(channel), ...pageTexts(channel), ...playlistTexts(channel), ...present([["โน้ต", "good to know note", channel.note]])];
 
 /* ---------- one channel ---------- */
 const row = channel => ([name, english, text]) => textRow(name, text, { id: kitId(channel, english) });
@@ -77,41 +76,40 @@ const actualProfileRows = channel => Object.entries(channel.liveProfiles ?? {}).
   const summary = name + " · " + videos.length + " คลิปที่พบ\n" + (profile.description || "(ไม่มีคำอธิบาย)");
   const detail = [
     el("a", { href: profile.url, target: "_blank", rel: "noopener noreferrer" }, "เปิดหน้าช่องจริง ↗"),
-    textRow("ชื่อจริง", name),
+    textRow("ชื่อจริง", name), profile.handle && textRow("แฮนเดิลจริง", "@" + profile.handle.replace(/^@/, "")),
     textRow("คำอธิบายจริง", profile.description || "(ไม่มีคำอธิบาย)"),
     el("p", {}, "คลิปที่พบ: " + videos.length),
     profile.inventoryNote && el("p", {}, profile.inventoryNote),
     ...videos.map(video => el("a", { className: "line-button", href: video.url, target: "_blank", rel: "noopener noreferrer" }, video.title + " ↗"))
   ];
-  return groupRow(platform + " · ตรวจแล้ว", summary, detail);
+  return textRow(platform + " · ตรวจแล้ว", summary, {id: kitId(channel, "live " + platform + " description"), copy: false, full: detail});
 });
 
 // The same places on every channel: what each upload needs, what sets up the page, pictures, notes, and below them how the channel is made. Each channel's look comes from [data-look].
 export function kitView(channel) {
-  const spare = [...nameTexts(channel).slice(1).filter(([, , text]) => text !== channel.n), ...handleTexts(channel).slice(1)];
+  const handle = primaryHandle(channel);
   const lists = playlistTexts(channel).map(row(channel));
   const workshop = workshopView(channel);
   const kit = el("article", { className: "kit", ...lookOf(channel) },
     el("header", { style: `background:${channel.p.bg};color:${channel.p.ink}` }, bannerOf(channel), el("div", { className: "who" }, face(channel),
-      el("div", {}, el("h1", {}, channel.n), el("p", {}, channel.h[0])), copyButton(channel.h[0], "แฮนเดิล")),
+      el("div", {}, el("h1", {}, channel.n), el("p", {}, handle)), handle && copyButton(handle, "แฮนเดิลจริง")),
       el("nav", { className: "kit-links" },
         el("a", { href: "#videos-" + channel.s }, `${videosOf(channel).length} คลิป`),
         el("a", { href: "#ideas-" + channel.s }, `${noteCount("", channel)} ไอเดีย`),
         el("button", { type: "button", onclick: () => openPlan(channel) }, live.loaded ? rhythmWords(channel) : "แผน"),
         el("button", { type: "button", onclick: () => workshop.scrollIntoView() }, "วิธีทำ")),
-      channel.links?.length > 0 && el("nav", { className: "kit-links accounts" }, (channel.links ?? []).filter(([, address]) => address.startsWith("https://")).map(([name, address]) => el("a", { href: address, target: "_blank", rel: "noopener noreferrer" }, name)))),
-    level("each-upload", "ทุกครั้งที่ลง", el("div", { className: "card" }, uploadTexts(channel).map(row(channel)))),
-    level("page-setup", "หน้าช่องจริง", 
+      verifiedProfiles(channel).length > 0 && el("nav", { className: "kit-links accounts" }, verifiedProfiles(channel).filter(([, p]) => p.url?.startsWith("https://")).map(([platform, p]) => el("a", { href: p.url, target: "_blank", rel: "noopener noreferrer" }, platform)))),
+    level("each-upload", "แม่แบบสำหรับโพสต์ (ไม่ใช่ข้อความที่ลงจริง)", el("div", { className: "card" }, uploadTexts(channel).map(row(channel)))),
+    level("page-setup", "หน้าช่อง (ข้อมูลจริง)", 
       channel.liveCheckedAt ? el("p", {}, "ตรวจล่าสุด " + new Date(channel.liveCheckedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })) : el("p", {}, "ยังไม่ได้ตรวจข้อมูลบนช่องจริง"),
       el("div", { className: "tiles" }, actualProfileRows(channel)),
-      el("h3", {}, "ข้อความใน Kit (ฉบับเตรียมใช้ ไม่ใช่ข้อมูลยืนยัน)"),
-      el("div", { className: "tiles" }, pageTexts(channel).map(row(channel)),
-      groupRow(isSocial(channel) ? "ไฮไลต์" : "เพลย์ลิสต์", channel.x.pl.map(([name]) => name).join(", "), lists),
-      spare.length > 0 && groupRow("ชื่ออื่น", spare.map(([, , text]) => text).join(", "), spare.map(row(channel))))),
+      el("h3", {}, "เป้าหมายและข้อเสนอ (ไม่ใช่ข้อมูลจริงบนแพลตฟอร์ม)"),
+      el("div", { className: "tiles" }, nameTexts(channel).map(row(channel)),
+      groupRow(isSocial(channel) ? "ข้อเสนอไฮไลต์" : "ข้อเสนอเพลย์ลิสต์", channel.x.pl.map(([name]) => name).join(", "), lists))),
     level("files", "รูป", el("div", { className: "files-row" }, kitPictures(channel))),
     level("extras", "โน้ต", el("div", { className: "card" },
-      channel.note && textRow("เรื่องชื่อช่อง", channel.note, { id: kitId(channel, "good to know note"), copy: false }),
-      groupRow("ตั้งค่าอัปโหลด", settings(channel).map(([, value]) => value).join(", "), [el("dl", {}, settings(channel).map(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]))]),
+      channel.note && textRow("ข้อสังเกต/ข้อเสนอเกี่ยวกับชื่อ (ยังไม่ยืนยัน)", channel.note, { id: kitId(channel, "good to know note"), copy: false }),
+      groupRow("เป้าหมายการตั้งค่าอัปโหลด (ยังไม่ได้ตรวจ)", settings(channel).map(([, value]) => value).join(", "), [el("dl", {}, settings(channel).map(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]))]),
       isSocial(channel) && groupRow("กฎของแต่ละแอป", "Instagram, Facebook, TikTok", [el("div", { className: "guide" }, guideContent("platform-rules"))]),
       groupRow("สถิติ", "ยังไม่มีตัวเลข", ["ยังไม่มีตัวเลข"]))));
   openText(kit);

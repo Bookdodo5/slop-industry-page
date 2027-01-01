@@ -11,7 +11,7 @@ import { STATUS, openVideo, placeName, postedWords, uploadFields, videoItem } fr
 
 /* ---------- everything that can be found ----------
    name and english: what it is called, also: other words for it, text: what it says, open: shows it in its place. */
-const channelWords = channel => channel ? [channel.n, channel.en, channel.s, channel.h.join(" ")].join(" ") : "no channel ยังไม่มีช่อง";
+const channelWords = channel => channel ? [channel.n, channel.en, channel.s, ...Object.values(channel.liveProfiles ?? {}).filter(p => p.status === "verified").flatMap(p => [p.name, p.handle])].join(" ") : "no channel ยังไม่มีช่อง";
 const ALSO = [[/description|bio/, "คำอธิบาย"], [/keyword/, "คีย์เวิร์ด"], [/comment/, "คอมเมนต์ ปักหมุด pinned first"], [/title/, "ชื่อคลิป"], [/playlist/, "เพลย์ลิสต์"], [/caption/, "แคปชั่น"]];
 const otherWords = english => ALSO.filter(([pattern]) => pattern.test(english)).map(([, words]) => words).join(" ");
 
