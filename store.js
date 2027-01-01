@@ -214,7 +214,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function save(folder, id, changes) {
   const path = `data/${folder}/${id}.json`;
   const before = records.get(path)?.data;
-  const time = { updated: new Date().toISOString(), by: person || "page" };
+  const time = { updated: new Date().toISOString(), by: settings()?.name || person || "page" };
   const shown = { ...before, ...changes, ...time };
   const sha = records.get(path)?.sha;
   records.set(path, { sha, data: shown });
@@ -332,8 +332,8 @@ export function urlOf(path) {
 }
 
 /* ---------- the key ---------- */
-export async function useKey(repo, key) {
-  const saved = { repo: clean(repo), key: key.trim() };
+export async function useKey(repo, key, name = "") {
+  const saved = { repo: clean(repo), key: key.trim(), name: name.trim() };
   if (!/^[\w.-]+\/[\w.-]+$/.test(saved.repo)) throw new Problem("repo name");
   const found = github(saved);
   await found.tree();
