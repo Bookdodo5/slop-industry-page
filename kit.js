@@ -69,6 +69,23 @@ function openText(kit) {
 
 const level = (className, name, ...content) => el("section", { className: "level " + className }, el("h2", {}, name), content);
 
+// Observed platform data is not the editable launch kit. Keep the checked date and actual links visible.
+const actualProfileRows = channel => Object.entries(channel.liveProfiles ?? {}).map(([platform, profile]) => {
+  if (profile.status !== "verified") return textRow(platform, profile.description || "ยังไม่ได้ตรวจ", { copy: false });
+  const videos = profile.videos ?? [];
+  const name = profile.name || "@" + profile.handle;
+  const summary = name + " · " + videos.length + " คลิปที่พบ\n" + (profile.description || "(ไม่มีคำอธิบาย)");
+  const detail = [
+    el("a", { href: profile.url, target: "_blank", rel: "noopener noreferrer" }, "เปิดหน้าช่องจริง ↗"),
+    textRow("ชื่อจริง", name),
+    textRow("คำอธิบายจริง", profile.description || "(ไม่มีคำอธิบาย)"),
+    el("p", {}, "คลิปที่พบ: " + videos.length),
+    profile.inventoryNote && el("p", {}, profile.inventoryNote),
+    ...videos.map(video => el("a", { className: "line-button", href: video.url, target: "_blank", rel: "noopener noreferrer" }, video.title + " ↗"))
+  ];
+  return groupRow(platform + " · ตรวจแล้ว", summary, detail);
+});
+
 // The same places on every channel: what each upload needs, what sets up the page, pictures, notes, and below them how the channel is made. Each channel's look comes from [data-look].
 export function kitView(channel) {
   const spare = [...nameTexts(channel).slice(1).filter(([, , text]) => text !== channel.n), ...handleTexts(channel).slice(1)];
@@ -84,8 +101,11 @@ export function kitView(channel) {
         el("button", { type: "button", onclick: () => workshop.scrollIntoView() }, "วิธีทำ")),
       channel.links?.length > 0 && el("nav", { className: "kit-links accounts" }, (channel.links ?? []).filter(([, address]) => address.startsWith("https://")).map(([name, address]) => el("a", { href: address, target: "_blank", rel: "noopener noreferrer" }, name)))),
     level("each-upload", "ทุกครั้งที่ลง", el("div", { className: "card" }, uploadTexts(channel).map(row(channel)))),
-    level("page-setup", "หน้าช่อง", el("div", { className: "tiles" },
-      pageTexts(channel).map(row(channel)),
+    level("page-setup", "หน้าช่องจริง", 
+      channel.liveCheckedAt ? el("p", {}, "ตรวจล่าสุด " + new Date(channel.liveCheckedAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })) : el("p", {}, "ยังไม่ได้ตรวจข้อมูลบนช่องจริง"),
+      el("div", { className: "tiles" }, actualProfileRows(channel)),
+      el("h3", {}, "ข้อความใน Kit (ฉบับเตรียมใช้ ไม่ใช่ข้อมูลยืนยัน)"),
+      el("div", { className: "tiles" }, pageTexts(channel).map(row(channel)),
       groupRow(isSocial(channel) ? "ไฮไลต์" : "เพลย์ลิสต์", channel.x.pl.map(([name]) => name).join(", "), lists),
       spare.length > 0 && groupRow("ชื่ออื่น", spare.map(([, , text]) => text).join(", "), spare.map(row(channel))))),
     level("files", "รูป", el("div", { className: "files-row" }, kitPictures(channel))),

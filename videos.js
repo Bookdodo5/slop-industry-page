@@ -1,12 +1,12 @@
 // Finished videos: lines or pictures in the list, and one video with all its upload texts on the paper.
 import { button, el, icon, minutes, picture, saveButton, textRow, thaiDay } from "./helpers.js";
-import { colourOf, library, lookOf, markPosted, postLink, postedAt } from "./data.js";
+import { bangkokTime, colourOf, library, live, lookOf, markPosted, postLink, postedAt } from "./data.js";
 import { has, urlOf } from "./store.js";
 import { face } from "./notes.js";
 import { openSheet } from "./sheet.js";
 
 export const VIDEO_FILTERS = { all: () => true, waiting: video => video.status !== "posted", posted: video => video.status === "posted" };
-export const FILTER_NAMES = { all: "ทั้งหมด", waiting: "ยังไม่ลง", posted: "ลงแล้ว" };
+export const FILTER_NAMES = { all: "ทั้งหมด", waiting: "ยังลงไม่ครบ", posted: "ลงแล้วจริง" };
 const VIEW = "board-pictures";
 export const shownVideos = { filter: "all", asPictures: matchMedia("(min-width: 1000px)").matches };
 try { shownVideos.asPictures = JSON.parse(localStorage.getItem(VIEW)) ?? shownVideos.asPictures; } catch { /* nothing kept */ }
@@ -15,8 +15,13 @@ export function showAsPictures(asPictures) {
   try { localStorage.setItem(VIEW, asPictures); } catch { /* private windows can't keep it */ }
 }
 
-export const STATUS = { "not posted": "ยังไม่ลง", "partly posted": "ลงบางที่", posted: "ลงแล้ว" };
-const statusOf = video => video.approved ? STATUS[video.status] : "รอคุณดู";
+export const STATUS = { "not posted": "ยังไม่ยืนยันโพสต์", "partly posted": "ลงบางแพลตฟอร์ม", posted: "ลงแล้วจริง" };
+const statusOf = video => {
+  if (video.status !== "not posted") return STATUS[video.status];
+  if (!video.approved) return "รอคุณดู";
+  const plan = live.plan.get(video.channel?.s)?.dates.find(post => post.video === video.id);
+  return plan ? (bangkokTime(plan.at) < Date.now() ? "เสร็จ · เลยเวลา ยังไม่ยืนยัน" : "เสร็จ · มีแผน") : "เสร็จ · ยังไม่โพสต์";
+};
 export const videosOf = channel => library.videos.filter(video => !channel || video.channel === channel);
 const still = video => picture([`media/p/${video.id}.jpg`, `media/c/${video.id}.jpg`], "", "still");
 
@@ -95,8 +100,8 @@ export const uploadId = (video, index, field) => `video-${video.id}-${index}-${f
 export function uploadFields(upload) {
   const note = [upload.note, upload.shortsNote, upload.fileNote].filter(Boolean).join("\n");
   return [
-    upload.title ? ["ชื่อคลิป", "title", upload.title] : ["แคปชั่น", "caption", upload.desc],
-    upload.title && ["คำอธิบาย", "description", upload.desc],
+    upload.title ? ["ชื่อคลิป", "title", upload.title] : [upload.captionEvidence === "excerpt" ? "แคปชั่นที่ตรวจเห็น (บางส่วน)" : "แคปชั่น", "caption", upload.desc],
+    upload.title && [upload.captionEvidence === "excerpt" ? "คำอธิบายที่ตรวจเห็น (บางส่วน)" : "คำอธิบาย", "description", upload.desc],
     ["คอมเมนต์ปักหมุด", "pinned comment", upload.pin],
     ...(upload.tests ?? []).map((title, number) => [`ชื่อสำรอง ${number + 1}`, `title to test ${number + 1}`, title]),
     ["ชื่อไฟล์", "film file", upload.fileName],
@@ -108,7 +113,7 @@ export function uploadFields(upload) {
 export function postedWords(upload, video) {
   const posted = postedAt(upload, video);
   if (upload.wait) return "รอคุณดู";
-  return posted ? "ลงแล้ว " + posted.replace(/^\d{4}-\d\d-\d\d/, day => thaiDay(day)) : "ยังไม่ลง";
+  return posted ? "ยืนยันลงแล้ว " + posted.replace(/^\d{4}-\d\d-\d\d/, day => thaiDay(day)) : "กดยืนยันเมื่อโพสต์จริง";
 }
 export const placeName = upload => upload.where.split(", once")[0].replace(" and ", ", ");
 
@@ -126,6 +131,6 @@ function postedMark(upload, video) {
 
 const uploadTexts = (upload, video, index) => el("section", { className: "upload" },
   el("h3", {}, el("span", {}, placeName(upload)), postedMark(upload, video),
-    postLink(upload, video).startsWith("https://") && el("a", { href: postLink(upload, video), target: "_blank", rel: "noopener noreferrer" }, "เปิดดู")),
+    postedAt(upload, video) && postLink(upload, video).startsWith("https://") && el("a", { href: postLink(upload, video), target: "_blank", rel: "noopener noreferrer" }, "เปิดดู")),
   index > 0 && upload.name !== video.name && el("p", { className: "upload-name" }, upload.name),
   uploadFields(upload).map(([name, english, text]) => textRow(name, text, { id: uploadId(video, index, english.replaceAll(" ", "-")), copy: !["cover frame", "note"].includes(english) })));

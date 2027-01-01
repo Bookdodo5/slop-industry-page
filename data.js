@@ -83,15 +83,10 @@ function describeVideo(video) {
   };
 }
 
-// When it was posted: marked on this page, written in its upload text, or set for a time that has passed. Empty when it was not.
+// A planned time is never evidence of publication. Only a recorded confirmation counts.
 export const postedAt = (upload, video) => live.posted.has(upload.id) ? String(live.posted.get(upload.id).at ?? "")
-  : upload.posted || video.posted || setTimeOf(video);
-function setTimeOf(video) {
-  const post = live.plan.get(video.channel?.s)?.dates.find(one => one.video === video.id);
-  return post && bangkokTime(post.at) < Date.now() ? post.at.slice(0, 16).replace("T", ", ") : "";
-}
-export const postLink = (upload, video) => live.posted.get(upload.id)?.link || upload.link
-  || /^YouTube/.test(upload.where) && live.plan.get(video.channel?.s)?.dates.find(one => one.video === video.id && bangkokTime(one.at) < Date.now())?.link || "";
+  : upload.posted || (upload === video ? video.posted : "") || "";
+export const postLink = (upload, video) => live.posted.get(upload.id)?.link || upload.link || "";
 
 /* ---------- saving ---------- */
 const PROBLEMS = { copy: "หน้านี้เป็นตัวอย่าง ดูได้อย่างเดียว", offline: "ไม่มีเน็ต ยังไม่ได้บันทึก", "bad key": "กุญแจหมดอายุหรือใช้ไม่ได้ ยังไม่ได้บันทึก", "no access": "กุญแจนี้แก้ไม่ได้ ต้องเปิดสิทธิ์ Contents แบบ Read and write", wait: "GitHub ให้รอสักพัก ยังไม่ได้บันทึก" };

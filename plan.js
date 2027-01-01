@@ -16,12 +16,12 @@ export const rhythmWords = channel => planOf(channel).perDay ? "วันละ 
 
 /* ---------- how many finished clips are left ---------- */
 const isPast = post => bangkokTime(post.at) < Date.now();
+const isConfirmed = post => Boolean(post.video && library.videos.find(video => video.id === post.video)?.status === "posted");
 
 export function stockOf(channel) {
   const finished = videosOf(channel).filter(video => video.approved);
-  const waiting = finished.filter(video => video.status === "not posted");
-  const gone = Math.max(finished.length - waiting.length, planOf(channel).dates.filter(isPast).length);
-  const ready = finished.length - gone;
+  const waiting = finished.filter(video => video.status !== "posted");
+  const ready = waiting.length;
   const { perDay } = planOf(channel);
   return { ready, waiting, days: perDay ? Math.floor(ready / perDay) : 0 };
 }
@@ -34,10 +34,10 @@ function comingDays() {
   const days = Array.from({ length: DAYS_SHOWN }, (_, index) => ({ date: addDays(today(), index), posts: [] }));
   for (const channel of library.channels) {
     const { dates, perDay, state } = planOf(channel);
-    let unplanned = stockOf(channel).ready - dates.filter(post => !isPast(post)).length;
+    let unplanned = Math.max(0, stockOf(channel).ready - dates.filter(post => !isConfirmed(post) && post.video).length);
     for (const { date, posts } of days) {
       const set = dates.filter(post => post.at.startsWith(date));
-      posts.push(...set.map(post => ({ channel, time: post.at.slice(11, 16), isDone: isPast(post), video: library.videos.find(video => video.id === post.video) })));
+      posts.push(...set.map(post => ({ channel, time: post.at.slice(11, 16), isDone: isConfirmed(post), late: isPast(post) && !isConfirmed(post), video: library.videos.find(video => video.id === post.video) })));
       if (state !== "posting") continue;
       const missing = Math.max(0, perDay - set.length);
       const withClip = Math.min(missing, Math.max(0, unplanned));
@@ -61,14 +61,14 @@ function dayNote({ date, posts }, index) {
 
 // One channel on one day: its set times, and how many clips it still needs.
 const dayLine = (channel, posts) => el("button", { type: "button", className: "post", style: colourOf(channel), title: channel.n + ": " + posts.map(post => [post.time, postWords(post)].filter(Boolean).join(" ")).join(", "), onclick: () => openPlan(channel) },
-  face(channel), el("span", {}, posts.map(post => el("span", { className: post.isDone ? "done" : post.short ? "short" : "" }, post.isDone && icon("done"), post.time ?? postWords(post)))));
+  face(channel), el("span", {}, posts.map(post => el("span", { className: post.isDone ? "done" : (post.short || post.late) ? "short" : "" }, post.isDone && icon("done"), post.late && "!", post.time ?? postWords(post)))));
 
-const postWords = post => post.short ? `ขาด ${post.short}` : post.count ? `${post.count} คลิป` : post.video?.name ?? post.channel.n;
+const postWords = post => post.late ? "เลยเวลา ยังไม่ยืนยัน: " + (post.video?.name ?? post.channel.n) : post.short ? `ขาด ${post.short}` : post.count ? `${post.count} คลิป` : post.video?.name ?? post.channel.n;
 
 export const daysStrip = () => el("div", { className: "days" }, comingDays().map(dayNote));
 
 // Every post that is set and still to come, for the search.
-export const comingPosts = () => library.channels.flatMap(channel => planOf(channel).dates.filter(post => !isPast(post)).map(post => ({ ...post, channel })));
+export const comingPosts = () => library.channels.flatMap(channel => planOf(channel).dates.filter(post => !isConfirmed(post)).map(post => ({ ...post, channel })));
 
 /* ---------- one line per channel ---------- */
 export function planGroups() {
@@ -83,7 +83,7 @@ function stockWords(channel) {
   const { ready, days } = stockOf(channel);
   const { state, dates } = planOf(channel);
   if (!ready) return [el("span", { className: "none" }, "ไม่มีคลิป")];
-  const postedToday = dates.filter(post => post.at.startsWith(today()) && isPast(post)).length;
+  const postedToday = dates.filter(post => post.at.startsWith(today()) && isConfirmed(post)).length;
   const lastDay = addDays(today(), Math.floor((ready + postedToday) / (planOf(channel).perDay || 1)) - 1);
   return [el("b", {}, ready + " คลิป"), days > 0 && el("small", {}, state === "posting" ? "ถึง " + thaiDay(lastDay) : `พอ ${days} วัน`)];
 }
@@ -104,7 +104,7 @@ function planSheet(channel) {
       el("button", { type: "button", "aria-pressed": String(name === state), onclick: () => name !== state && changePlan(channel, { state: name }, "เปลี่ยนเป็น" + label) }, label))),
     writingBox("จดเพิ่ม", words, text => changePlan(channel, { words: text }, "บันทึกแล้ว"), "details"),
     el("h3", {}, "เวลาลง"),
-    el("div", { className: "times" }, dates.filter(post => !isPast(post)).sort((a, b) => a.at < b.at ? -1 : 1).map(post => timeRow(channel, post, dates))),
+    el("div", { className: "times" }, dates.filter(post => !isConfirmed(post)).sort((a, b) => a.at < b.at ? -1 : 1).map(post => timeRow(channel, post, dates))),
     newTime(channel, dates),
   ];
 }
@@ -114,7 +114,7 @@ function timeRow(channel, post, dates) {
   const isTaken = video => dates.some(other => other !== post && other.video === video.id);
   const pickVideo = event => changePlan(channel, { dates: dates.map(other => other === post ? { ...post, video: event.target.value } : other) }, "เลือกคลิปแล้ว");
   const when = `${thaiDay(post.at, { weekday: "narrow" })}. ${thaiDay(post.at)} ${post.at.slice(11, 16)}`;
-  return el("div", { className: "time-row" }, el("time", {}, when),
+  return el("div", { className: "time-row" }, el("time", {}, when + (isPast(post) ? " · เลยเวลา ยังไม่ยืนยัน" : " · วางแผน")),
     choice({ "aria-label": "คลิป " + when, onchange: pickVideo }, [["", "เลือกคลิป"], ...waiting.filter(video => !isTaken(video)).map(video => [video.id, video.name])], post.video ?? ""),
     iconButton("close", "เอาออก " + when, () => changePlan(channel, { dates: dates.filter(other => other !== post) }, "เอาออกแล้ว")));
 }
