@@ -689,3 +689,34 @@ body[data-view=key] :is(#places, #top) { display: none; }
 .review-extra summary { cursor: pointer; min-height: 32px; }
 .review-extra p { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (hover:hover) { .review-list-row:hover { background: var(--press); } }
+
+/* The Agent Log uses an accordion, not ten expanded technical reports. Long evidence must wrap on phones. */
+.agent-activity-brief, .agent-brief-main, .agent-brief-text { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.agent-activity-brief { overflow: hidden; }
+.agent-brief-text { flex: 1; }
+#sheet[data-kind=activity] { min-width: 0; max-width: 100vw; overflow: hidden; }
+#sheet[data-kind=activity] #sheet-paper { flex: 1 1 auto; contain: inline-size; min-width: 0; width: 100%; max-width: 100%; overflow-x: hidden; }
+#sheet[data-kind=activity] :is(.agent-log-list, .agent-activity-row, .agent-log-summary, .agent-log-summary-words, .agent-log-human, .agent-log-meta, .agent-log-evidence, .agent-log-evidence p) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+.agent-log-list { width: 100%; overflow-x: hidden; }
+.agent-log-title { font-size: 20px; line-height: 1.4; padding-bottom: 3px; }
+.agent-log-caption { font-size: 13px; padding-bottom: 8px; }
+.agent-activity-row { width: 100%; padding: 0; border-top: 1px solid var(--line); }
+.agent-log-summary { display: grid; grid-template-columns: minmax(0, 1fr) 18px; gap: 8px; align-items: center; padding: 11px 0; cursor: pointer; list-style: none; }
+.agent-log-summary::-webkit-details-marker { display: none; }
+.agent-log-summary::marker { content: ""; }
+.agent-log-summary > .icon { width: 16px; height: 16px; color: var(--soft); }
+.agent-activity-row[open] .agent-log-summary > .icon { transform: rotate(90deg); }
+.agent-log-summary-words { display: grid; gap: 4px; }
+.agent-log-human { display: block; font-size: 14px; line-height: 1.45; font-weight: 600; }
+.agent-log-meta { font-size: 12px; line-height: 1.35; color: var(--soft); display: flex; flex-wrap: wrap; gap: 2px 7px; }
+.agent-log-meta > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+.agent-log-status { color: var(--board); font-weight: 500; }
+.agent-log-evidence { width: 100%; padding: 0 9px 11px; color: var(--ink); background: var(--press); border-radius: 7px; }
+.agent-log-evidence p { margin-top: 8px; padding-top: 5px; font-size: 13px; line-height: 1.55; font-weight: 400; }
+.agent-log-evidence .agent-activity-human { font-weight: 600; }
+.agent-log-evidence .agent-activity-next { color: var(--soft); }
+@media (max-width: 999px) {
+  #sheet[data-kind=activity] { inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100vw; max-width: 100dvw; }
+  body.has-sheet { max-width: 100vw; overflow-x: hidden; }
+}
+@media (hover:hover) { .agent-log-summary:hover { background: var(--press); } }
