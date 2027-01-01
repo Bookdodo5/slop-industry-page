@@ -102,7 +102,7 @@ function drawWhenQuiet() {
   clearTimeout(waiting);
   if (isDragging() || isTyping() && document.activeElement !== searchBox) return waiting = setTimeout(drawWhenQuiet, 200);
   draw();
-  if (/^(note|plan|making|writing|engine)\//.test(openKey() ?? "")) drawSheet();
+  if (/^(note|plan|making|writing|engine|activity)\//.test(openKey() ?? "")) drawSheet();
 }
 addEventListener("change", event => { if (event.target.matches("select")) event.target.blur(); });
 onLiveChange(drawWhenQuiet);

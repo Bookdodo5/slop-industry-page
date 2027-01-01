@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readWorkLog } from "./activity-log.js";
+import { readWorkLog, humanUpdate } from "./activity-log.js";
 import { readFileSync } from "node:fs";
 
 const header = "## Latest 10 work items (newest first)\n| Bangkok time | Agent | Status | Work / evidence | Next |\n|---|---|---|---|---|\n";
@@ -10,6 +10,14 @@ assert.equal(entries.length, 4);
 assert.deepEqual(entries.map(x=>x.agent), ["Dot", "Person", "Claude", "Codex"]);
 assert.equal(entries[0].status, "Suggestion");
 assert.equal(entries[0].work, "A | B");
+assert.equal(humanUpdate(entries[0]), "A | B");
+const full = "Full evidence with private details that remain unchanged and are not in the human update.";
+const formatted = readWorkLog(header + row("2027-01-02 05:00", "Dot", "Complete", `**Human update:** Ideas picked; video approved, not posted. **Agent evidence:** ${full}`, "Await posting approval"))[0];
+assert.equal(humanUpdate(formatted), "Ideas picked; video approved, not posted.");
+assert.equal(formatted.work, full);
+assert.equal(formatted.next, "Await posting approval");
+const long = humanUpdate({work: "A long evidence paragraph ".repeat(30)});
+assert(long.length <= 140 && long.endsWith("…"));
 assert.equal(readWorkLog(undefined).length, 0);
 assert.equal(readWorkLog("## Other\n" + body).length, 0);
 assert.equal(readWorkLog(header + Array.from({length: 15}, (_, i) => row(`2027-01-02 03:${String(i).padStart(2,"0")}`)).join("\n")).length, 10);

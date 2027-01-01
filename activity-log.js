@@ -9,7 +9,16 @@ export function readWorkLog(markdown) {
     if (fields.length !== 5) return [];
     const [at, agent, status, work, next] = fields;
     if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(at) || !agent || !status || !work) return [];
-    return [{ at, agent, status, work, next }];
+    // Optional short owner-facing wording inside the existing five-column table.
+    const parts = /^\*\*Human update:\*\*\s*(.*?)\s*\*\*Agent evidence:\*\*\s*(.+)$/i.exec(work);
+    return [{ at, agent, status, work: parts?.[2] ?? work, next, summary: parts?.[1] ?? "" }];
   }).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
 }
 
+export function humanUpdate(entry) {
+  const words = (entry.summary || entry.work).replace(/`([^`]+)`/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1");
+  if (words.length <= 140) return words;
+  const cut = words.slice(0, 137);
+  const boundary = cut.lastIndexOf(" ");
+  return (boundary > 80 ? cut.slice(0, boundary) : cut).trimEnd() + "…";
+}
