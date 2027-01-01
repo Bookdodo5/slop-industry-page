@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Board</title>
+<meta name="page-folder" content="common/page">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="store.js">
+<link rel="modulepreload" href="helpers.js">
+<link rel="modulepreload" href="data.js">
+<link rel="modulepreload" href="notes.js">
+<link rel="modulepreload" href="videos.js">
+<link rel="modulepreload" href="plan.js">
+<link rel="modulepreload" href="kit.js">
+<link rel="modulepreload" href="workshop.js">
+<link rel="modulepreload" href="making.js">
+<link rel="modulepreload" href="guides.js">
+<link rel="modulepreload" href="find.js">
+<link rel="modulepreload" href="sheet.js">
+<link rel="modulepreload" href="drag.js">
+<link rel="modulepreload" href="key.js">
+</head>
+<body>
+<nav id="places" aria-label="หน้า"></nav>
+<header id="top">
+  <a id="brand" href="#home"></a>
+  <nav id="channels" aria-label="ช่อง"></nav>
+  <div id="chips"></div>
+</header>
+<main id="wall" tabindex="-1"></main>
+<p id="connection" role="status"></p>
+<dialog id="sheet" aria-label="รายละเอียด">
+  <div id="sheet-handle"><i></i><button id="sheet-close" type="button" aria-label="ปิด" autofocus><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="sheet-paper"></div>
+</dialog>
+<div id="toast" role="status" hidden><span></span><button type="button"></button></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
