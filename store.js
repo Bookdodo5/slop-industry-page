@@ -16,6 +16,7 @@ export const all = folder => [...records].filter(([path]) => path.startsWith(`da
   .map(([path, { data }]) => ({ ...data, id: path.slice(path.lastIndexOf("/") + 1, -5) }));
 export const file = name => records.get("data/" + name)?.data;
 export const has = path => media.has(path);
+export const mediaBlobSha = path => media.get(path);
 export const mode = () => way?.name;
 
 /* ---------- the guides of the repository that the page shows: kept as "repo/" and their place. The same words stand in records.mjs ---------- */

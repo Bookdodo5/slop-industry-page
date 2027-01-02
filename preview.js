@@ -27,14 +27,16 @@ export const reviewTime = value => {
 };
 export const matchesReview = (video, news) => !news.review || (
   ["Approved", "Fixing"].includes(news.step) && video.step === "Ready" && Boolean(video.reviewSource && video.version && previewOf(video.preview)) &&
-  news.review.source === video.reviewSource && news.review.version === video.version && news.review.preview === video.preview
+  news.review.source === video.reviewSource && news.review.version === video.version && news.review.preview === video.preview &&
+  (news.review.qc === undefined || news.review.qc === video.qcId)
 );
 export function reviewState(video, news, source) {
   const preview = reviewPreview(video, news);
   const version = String(news.ver ?? (news.step ? "" : video.version ?? ""));
   const ready = (news.step ?? video.step) === "Ready";
-  const changed = news.step || Object.hasOwn(news, "preview") || version !== video.version;
-  return { preview, version, reviewSource: ready && preview && version ? (changed ? source : video.reviewSource) : "" };
+  const changed = news.step || Object.hasOwn(news, "preview") || Object.hasOwn(news, "qc") || version !== video.version;
+  const qcId = ready ? String(news.qc ?? ((news.step || version !== video.version || Object.hasOwn(news, "preview")) ? "" : video.qcId ?? "")) : "";
+  return { preview, version, qcId, reviewSource: ready && preview && version ? (changed ? source : video.reviewSource) : "" };
 }
-export const reviewIdentity = video => ({ source: video.reviewSource, version: video.version, preview: video.preview });
-export const canReview = video => video.step === "Ready" && Boolean(video.reviewSource && video.version && previewOf(video.preview));
+export const reviewIdentity = video => ({ source: video.reviewSource, version: video.version, preview: video.preview, qc: video.qcId });
+export const canReview = video => video.step === "Ready" && video.qcPass === true && Boolean(video.reviewSource && video.version && video.qcId && previewOf(video.preview));

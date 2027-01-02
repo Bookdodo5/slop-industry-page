@@ -18,8 +18,9 @@ assert.equal(reviewPreview(old,{preview:""}),"");
 assert.deepEqual(readyReviews([old,{step:"Fixing",preview:link},{step:"Approved",preview:link}]),[old]);
 console.log("Review preview tests passed");
 
-const state = { ...old, ...reviewState({step:"Fixing"},{step:"Ready",ver:"v1",preview:link},"ready-1"),step:"Ready" };
+const state = { ...old, ...reviewState({step:"Fixing"},{step:"Ready",ver:"v1",preview:link,qc:"audit-1"},"ready-1"),step:"Ready",qcPass:true };
 assert.equal(canReview(state),true);
+assert.equal(canReview({...state,qcPass:false}),false);
 assert.equal(matchesReview(state,{step:"Approved",review:reviewIdentity(state)}),true);
 assert.equal(matchesReview({...state,version:"v2"},{step:"Approved",review:reviewIdentity(state)}),false);
 assert.equal(matchesReview({...state,step:"Fixing"},{step:"Approved",review:reviewIdentity(state)}),false);

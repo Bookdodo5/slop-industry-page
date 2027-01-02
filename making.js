@@ -12,6 +12,7 @@ const bangkok = time => new Date(time + 7 * 3600000).toISOString();
 
 function whereItStands(video) {
   const step = STEP_NAMES[video.place];
+  if (video.qcBlocked) return video.qcState === "pending" ? "QC audit pending" : "QC audit failed";
   if (video.step === "Fixing") return "กำลังแก้";
   if (video.step === "Stuck") return "ติดอยู่ที่" + step;
   return video.total ? `${step} ${video.count}/${video.total}` : step;
@@ -46,6 +47,7 @@ export function openMaking(id) {
     el("h2", { className: "hand" }, video.title),
     el("ol", { className: "steps" }, STEP_NAMES.map((step, index) => el("li", { className: index < video.place || isDone(video) ? "past" : index === video.place ? "now" : "" }, index === video.place ? whereItStands(video) : step))),
     el("p", { className: "soft" }, worker(video)),
+    video.qcBlocked && el("div", { className: "review-panel" }, el("p", { className: "review-badge" }, whereItStands(video)), el("p", { className: "soft" }, video.qcReason + ". Preview and approval withheld until exact-version reuse QC passes.")),
     video.step === "Ready" && button("Review this clip", () => openReady(video.id), "review-action"),
     [video.note, video.line].filter(Boolean).map(words => el("p", {}, words)),
     el("p", { className: "soft" }, `อัปเดต ${thaiDay(at)} ${at.slice(11, 16)}`),
@@ -130,7 +132,7 @@ function readyClip(id) {
   const version = shortVersion(video.version);
   return [el("div", { className: "review-clip" },
     button("‹ Ready list", openReadyList, "review-back"),
-    el("header", { className: "review-clip-heading" }, el("p", { className: "review-badge" }, "Ready · Not approved or posted"),
+    el("header", { className: "review-clip-heading" }, el("p", { className: "review-badge" }, "QC passed · Not approved or posted"),
       el("h2", { className: "hand" }, video.title),
       el("p", { className: "soft review-clip-meta" }, [video.channel?.n, worker(video), version ? `Rev ${version}` : ""].filter(Boolean).join(" · "))),
     reviewPreviewAction(video), reviewControls(video, previewOf(video.preview)),

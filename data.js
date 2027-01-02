@@ -5,6 +5,7 @@ import { toast } from "./helpers.js";
 import * as store from "./store.js";
 import { swapLines } from "./docs.js";
 import { canReview, matchesReview, reviewIdentity, reviewState, reviewTime } from "./preview.js";
+import { releaseGate } from "./qc-gate.js";
 
 // Highlights are cut from a main video, so they stand in that video's own list and are never counted as videos.
 export const library = { channels: [], videos: [], highlights: [], groups: {}, pages: [] };
@@ -32,6 +33,15 @@ export function readAll() {
   library.channels = whole("channels", "s", "n", "h", "x", "p");
   library.pages = store.file("site.json")?.pages ?? [];
   live.batches = readProgress(whole("batches", "ordered"), whole("updates", "at", "batch"));
+  const audits = new Map(store.all("qc").map(record => [record.id, record]));
+  // Replay history before applying the release gate so old exact owner approvals stay approved.
+  for (const batch of live.batches) for (const video of batch.videos) if (video.step === "Ready") {
+    const gate = releaseGate(video, audits.get(video.qcId), store.mediaBlobSha);
+    video.qcPass = gate.ok;
+    video.qcState = gate.state;
+    video.qcReason = gate.reason;
+    if (!gate.ok) Object.assign(video, { step: "Check", place: STEPS.indexOf("Check"), preview: "", reviewSource: "", qcBlocked: true });
+  }
   live.plan = new Map(store.all("plan").map(readPlan));
   live.posted = new Map(store.all("posted").map(mark => [mark.id, mark]));
   live.notes = store.all("ideas").map(readNote).sort(noteOrder);
@@ -245,7 +255,7 @@ export async function submitReview(video, decision, note) {
     readAll();
     const current = live.batches.flatMap(batch => batch.videos).find(one => one.id === video.id);
     const news = { step: decision, ver: identity.version, note: words || "Owner approved this exact preview version in dashboard. Not posted.", review: { ...identity, requestId: id, requestedBy: login, requestedAt: new Date().toISOString() } };
-    if (!current || !matchesReview(current, news)) throw new store.Problem("changed review");
+    if (!current || !canReview(current) || !matchesReview(current, news)) throw new store.Problem("changed review");
     return { batch: video.batch, at: new Date(Date.now() + 7 * 3600000).toISOString().slice(0, -1), v: { [video.number]: news } };
   });
   redraw();
