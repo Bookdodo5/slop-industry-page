@@ -3,7 +3,7 @@ import { around, button, el, marked, matches, nearlyMatches, plain, searchWords,
 import { STAGES, colourOf, library, live } from "./data.js";
 import { GUIDES, guideContent, openGuide } from "./guides.js";
 import { kitTexts, showKitText } from "./kit.js";
-import { makingRow, makingVideos } from "./making.js";
+import { makingRow, makingVideos, developmentRows, renderDevelopment } from "./making.js";
 import { face, noteRow } from "./notes.js";
 import { addDays, comingPosts, openPlan, planRow, rhythmWords, today } from "./plan.js";
 import { ruleEntries } from "./workshop.js";
@@ -59,7 +59,8 @@ const guideEntries = () => Object.entries(GUIDES).flatMap(([id, title]) => {
   return parts.filter(part => part.text.trim()).map(part => ({ name: part.name, english: "", also: "how to order rules guide คู่มือ", text: part.text.trim(), open: () => openGuide(id) }));
 });
 
-const everything = () => [postEntries, planEntries, kitEntries, videoEntries, noteEntries, makingEntries, guideEntries, ruleEntries].flatMap(entries => entries());
+const plotEntries=()=>developmentRows().map(plot=>({channel:live.notes.find(note=>note.id===plot.id)?.channel,name:plot.title,english:"Plot",text:plot.state,also:"plot พล็อต โครงเรื่อง",plot}));
+const everything = () => [postEntries, planEntries, kitEntries, videoEntries, plotEntries, noteEntries, makingEntries, guideEntries, ruleEntries].flatMap(entries => entries());
 
 /* ---------- finding ---------- */
 const FILLER = new Set("a an the of in on for to is are was my me i s what whats which when where who how show find get give every all do does and with from".split(" "));
@@ -103,6 +104,7 @@ export function answersView(query) {
 function answer(entry, words) {
   if (entry.note) return noteRow(entry.note, marked(around(entry.note.text, words), words));
   if (entry.video) return videoItem(entry.video, marked(entry.name, words));
+  if(entry.plot)return renderDevelopment(entry.plot);
   if (entry.making) return makingRow(entry.making, marked(entry.name, words));
   if (entry.plan) return planRow(entry.plan);
   const inside = words.filter(word => !plain(nameOf(entry)).includes(word)); // the words that are only in the text itself

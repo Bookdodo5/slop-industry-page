@@ -381,3 +381,22 @@ export async function useKey(repo, key, name = "") {
   localStorage.setItem(SETTINGS, JSON.stringify(saved));
   location.reload();
 }
+
+// Authenticated owner-only compare-and-swap; no optimistic change and no production-field writes.
+export function saveOwnerWorkAction(folder,id,create,kind) {
+  const task=line.then(async()=>{
+    if(way?.name!=="github"||!["ideas","batches"].includes(folder)||!["plot","policy"].includes(kind)||(kind==="plot"&&folder!=="ideas"))throw new Problem("review owner");
+    const login=await way.who();
+    if(!login||login.toLowerCase()!==way.repo.split("/")[0].toLowerCase())throw new Problem("review owner");
+    await refresh();
+    const path=`data/${folder}/${id}.json`,current=records.get(path);
+    if(!current?.sha)throw new Problem("changed review");
+    const changes=await create(login,current.data,current.sha);
+    const allow=kind==="plot"?["plotDecisions"]:folder==="ideas"?["reviewPolicy"]:["reviewPolicies"];
+    if(!changes||Object.keys(changes).length!==1||!allow.includes(Object.keys(changes)[0]))throw new Problem("changed review");
+    const data={...current.data,...changes,by:login,updated:new Date().toISOString()};
+    const sha=await way.put(path,JSON.stringify(data,null,1)+"\n",current.sha,kind==="plot"?"Owner review of exact plot only":"Owner intermediate review policy");
+    records.set(path,{sha,data});wroteAt.set(path,Date.now());keepAll();
+  });
+  line=task.catch(()=>{});return task;
+}

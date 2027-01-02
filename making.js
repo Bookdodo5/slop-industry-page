@@ -1,7 +1,8 @@
 // The videos being made: one line each, and the whole path of one on the paper.
 import { button, el, icon, thaiDay } from "./helpers.js";
-import { STEP_NAMES, colourOf, live, submitReview } from "./data.js";
-import { face, heading } from "./notes.js";
+import { STEP_NAMES, colourOf, live, submitReview, submitPlotReview, saveWorkReviewPolicy } from "./data.js";
+import { face, heading, openNote } from "./notes.js";
+import {plotDevelopmentRows,plotDevelopmentCard,plotDevelopmentSheet,policyControl} from "./plot-progress.mjs";
 import { openSheet } from "./sheet.js";
 import { has, urlOf } from "./store.js";
 import { canReview, previewOf, readyReviews } from "./preview.js";
@@ -21,18 +22,21 @@ const worker = video => video.agent ? `Agent: ${video.agent}` : video.recordedBy
 const path = video => el("span", { className: "path", "aria-hidden": "true" }, STEP_NAMES.map((_, index) => el("i", { className: index < video.place ? "past" : index === video.place ? "now" : "" })));
 
 export const makingRow = (video, words) => el("button", { type: "button", className: `making-row ${video.step.toLowerCase()}`, style: colourOf(video.channel), "data-key": "making/" + video.id, onclick: () => openMaking(video.id) },
-  face(video.channel), el("span", {}, el("strong", {}, words ?? video.title), path(video), el("small", { className: "making-worker" }, worker(video))), el("small", {}, whereItStands(video)));
+  face(video.channel), el("span", {}, el("strong", {}, words ?? video.title), path(video), el("small", { className: "making-worker" }, worker(video)+(video.reviewPolicy==="final-only"?" · ดูแค่ตอนจบ":""))), el("small", {}, whereItStands(video)));
 
-export function makingGroup() {
-  const videos = allVideos();
-  const making = videos.filter(video => !isDone(video));
-  const done = videos.filter(isDone);
-  const ready = readyReviews(videos);
-  return live.loaded && el("section", {}, heading("กำลังทำ", making.length),
-    el("div", { className: "paper" },
-      button([el("span", {}, "Ready to review"), el("small", {}, String(ready.length)), icon("more")], openReadyList, "line-button review-link"),
-      making.map(video => makingRow(video)),
-      done.length > 0 && button([`งานที่ผ่านแล้ว ${done.length}`, icon("more")], () => openSheet("making/done", doneSheet), "line-button")));
+export const developmentRows=()=>plotDevelopmentRows(live.notes.map(note=>({...note.saved,id:note.id})));
+const plotChannel=id=>live.notes.find(note=>note.id===id)?.channel;
+export const renderDevelopment=card=>plotDevelopmentCard(card,{el,face,colourOf,openPlot,channel:plotChannel(card.id),stepNames:STEP_NAMES});
+const openPlot=id=>openSheet("making/plot-"+id,()=>{const card=developmentRows().find(one=>one.id===id);return card?plotDevelopmentSheet(card,{el,icon,button,face,colourOf,openNote,channel:plotChannel(id),stepNames:STEP_NAMES,submitPlotReview,savePolicy:saveWorkReviewPolicy,onSaved:()=>openPlot(id)}):null;});
+const episodePolicyControl=video=>video.policyTarget&&policyControl({el,button,target:video.policyTarget,mode:video.reviewPolicy??"standard",savePolicy:saveWorkReviewPolicy,onSaved:()=>openMaking(video.id)});
+export function makingGroup(){
+ const plots=developmentRows(),videos=allVideos(),making=videos.filter(v=>!isDone(v)),done=videos.filter(isDone);
+ const ready=readyReviews(videos).filter(v=>canReview(v)),pending=plots.filter(p=>p.state==="awaiting-review");
+ const needs=pending.length+ready.length,active=making.filter(v=>!ready.some(r=>r.id===v.id)),other=plots.filter(p=>p.state!=="awaiting-review");
+ return live.loaded&&el("section",{},needs>0&&heading("Needs You · รอคุณ",needs),
+ needs>0&&el("div",{className:"paper"},button([el("span", {}, "Ready to review"),el("small",{},String(ready.length)),icon("more")],openReadyList,"line-button review-link"),pending.map(renderDevelopment),ready.map(v=>makingRow(v))),
+ heading("กำลังทำ",active.length+other.length),el("div",{className:"paper"},other.map(renderDevelopment),active.map(v=>makingRow(v)),
+ done.length>0&&button([`งานที่ผ่านแล้ว ${done.length}`,icon("more")],()=>openSheet("making/done",doneSheet),"line-button")));
 }
 
 export function openMaking(id) {
@@ -47,6 +51,7 @@ export function openMaking(id) {
     el("h2", { className: "hand" }, video.title),
     el("ol", { className: "steps" }, STEP_NAMES.map((step, index) => el("li", { className: index < video.place || isDone(video) ? "past" : index === video.place ? "now" : "" }, index === video.place ? whereItStands(video) : step))),
     el("p", { className: "soft" }, worker(video)),
+    episodePolicyControl(video),
     video.qcBlocked && el("div", { className: "review-panel" }, el("p", { className: "review-badge" }, whereItStands(video)), el("p", { className: "soft" }, video.qcReason + ". Preview and approval withheld until exact-version reuse QC passes.")),
     video.step === "Ready" && button("Review this clip", () => openReady(video.id), "review-action"),
     [video.note, video.line].filter(Boolean).map(words => el("p", {}, words)),
@@ -135,7 +140,7 @@ function readyClip(id) {
     el("header", { className: "review-clip-heading" }, el("p", { className: "review-badge" }, video.audioUnverified ? "Visual QC passed · Audio listening unverified · Not approved or posted" : "QC passed · Not approved or posted"),
       el("h2", { className: "hand" }, video.title),
       el("p", { className: "soft review-clip-meta" }, [video.channel?.n, worker(video), version ? `Rev ${version}` : ""].filter(Boolean).join(" · "))),
-    reviewPreviewAction(video), reviewControls(video, previewOf(video.preview)),
+    episodePolicyControl(video), reviewPreviewAction(video), reviewControls(video, previewOf(video.preview)),
     video.note && el("details", { className: "review-extra" }, el("summary", {}, "Production details"), el("p", {}, video.note)))];
 }
 

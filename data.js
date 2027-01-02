@@ -3,6 +3,7 @@
 // batches and updates (progress), plan (how often each channel posts) and posted (marked as posted here).
 import { toast } from "./helpers.js";
 import * as store from "./store.js";
+import {plotDevelopmentRows,sameSource,decisionShape,beatIds,policyShape,sameTarget,episodePolicyTarget,activePolicy} from "./plot-progress.mjs";
 import { swapLines } from "./docs.js";
 import { canReview, matchesReview, reviewIdentity, reviewState, reviewTime } from "./preview.js";
 import { releaseGate } from "./qc-gate.js";
@@ -221,6 +222,8 @@ function readBatch(batch, updates) {
   const channel = library.channels.find(one => one.n === batch.channel);
   const videos = (batch.videos ?? []).map((title, index) => {
     const video = { id: `${batch.id}-${index + 1}`, batch: batch.id, number: index + 1, agent: String(batch.agent ?? ""), recordedBy: String(batch.by ?? ""), title: String(title), channel, step: "Script", place: 0, changed: bangkokTime(batch.ordered) };
+      video.policyTarget=episodePolicyTarget(batch.id,index+1,title,batch.ordered);
+      video.reviewPolicy=activePolicy(batch.reviewPolicies?.[index+1],video.policyTarget);
     for (const update of updates) applyUpdate(video, update, index + 1);
     if (batch.closed) Object.assign(video, { step: "Approved", place: 6, note: "", preview: "", reviewSource: "" });
     return video;
@@ -278,3 +281,25 @@ export async function changeFile(path, before, after, near, message) {
     return false;
   }
 }
+
+const ownerTime=()=>new Date().toISOString();
+const bytesHash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,"0")).join("");
+export async function submitPlotReview(card,decision,checkedBeats,note){
+ await store.saveOwnerWorkAction("ideas",card.id,async(login,current,sha)=>{
+   const actual=plotDevelopmentRows([{...current,id:card.id}])[0];
+   if(!actual||actual.decision||actual.source.kind==="approved-summary"||!sameSource(actual.source,card.source)||actual.plotText!==card.plotText||await bytesHash(actual.plotText)!==actual.source.plotTextSha256)throw new store.Problem("changed review");
+   if((actual.narrative?.textSha256??"")!==(card.narrative?.textSha256??"")||actual.narrative&&(JSON.stringify(actual.narrative.blocks)!==JSON.stringify(card.narrative.blocks)||await bytesHash(JSON.stringify(actual.narrative.blocks))!==actual.narrative.textSha256))throw new store.Problem("changed review");
+   const ids=beatIds(actual.plotText),checked=[...new Set(checkedBeats)];if(checked.some(id=>!ids.includes(id)))throw new store.Problem("changed review");
+   const d={schema:1,id:`owner-plot-${actual.source.fileSha256}`,bankId:card.id,channel:actual.channel,scope:"plot-only",source:actual.source,sourceRecordSha:sha,...actual.narrative&&{reviewNarrativeSha256:actual.narrative.textSha256},decision,checkedBeats:checked,note:String(note??"").trim(),requestedBy:login,requestedAt:ownerTime(),scriptAuthorized:false,productionAuthorized:false,publicationAuthorized:false};
+   if(!decisionShape(d,card.id,actual.channel))throw new store.Problem("review note");
+   return {plotDecisions:[...(current.plotDecisions??[]),d]};
+ },"plot");redraw();}
+export async function saveWorkReviewPolicy(target,mode){
+ const folder=target.kind==="plot"?"ideas":"batches",id=target.kind==="plot"?target.bankId:target.batchId;
+ await store.saveOwnerWorkAction(folder,id,(login,current,sha)=>{
+   if(target.kind==="plot"){const actual=plotDevelopmentRows([{...current,id}])[0];if(!actual||!sameTarget(target,actual.target))throw new store.Problem("changed review");}
+   else if(!Number.isInteger(target.number)||target.number<1||current.closed||current.videos?.[target.number-1]!==target.title||current.ordered!==target.ordered)throw new store.Problem("changed review");
+   const policy={schema:1,id:"owner-policy-"+store.newId(),target,mode,scope:"intermediate-human-only",requestedBy:login,requestedAt:ownerTime(),sourceRecordSha:sha,qualityGatesRequired:true,finalVideoReviewRequired:true,productionAuthorized:false,publicationAuthorized:false};
+   if(!policyShape(policy))throw new store.Problem("changed review");
+   return folder==="ideas"?{reviewPolicy:policy}:{reviewPolicies:{...(current.reviewPolicies??{}),[target.number]:policy}};
+ },"policy");redraw();}
