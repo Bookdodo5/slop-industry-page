@@ -38,5 +38,5 @@ export function reviewState(video, news, source) {
   const qcId = ready ? String(news.qc ?? ((news.step || version !== video.version || Object.hasOwn(news, "preview")) ? "" : video.qcId ?? "")) : "";
   return { preview, version, qcId, reviewSource: ready && preview && version ? (changed ? source : video.reviewSource) : "" };
 }
-export const reviewIdentity = video => ({ source: video.reviewSource, version: video.version, preview: video.preview, qc: video.qcId });
+export const reviewIdentity = video => ({ source: video.reviewSource, version: video.version, preview: video.preview, qc: video.qcId, ...(video.qcSha ? { qcSha: video.qcSha } : {}) });
 export const canReview = video => video.step === "Ready" && video.qcPass === true && Boolean(video.reviewSource && video.version && video.qcId && previewOf(video.preview));

@@ -38,6 +38,8 @@ export function readAll() {
   for (const batch of live.batches) for (const video of batch.videos) if (video.step === "Ready") {
     const gate = releaseGate(video, audits.get(video.qcId), store.mediaBlobSha);
     video.qcPass = gate.ok;
+    video.audioUnverified = gate.audioUnverified === true;
+    video.qcSha = store.recordSha("qc/" + video.qcId + ".json");
     video.qcState = gate.state;
     video.qcReason = gate.reason;
     if (!gate.ok) Object.assign(video, { step: "Check", place: STEPS.indexOf("Check"), preview: "", reviewSource: "", qcBlocked: true });
@@ -255,7 +257,7 @@ export async function submitReview(video, decision, note) {
     readAll();
     const current = live.batches.flatMap(batch => batch.videos).find(one => one.id === video.id);
     const news = { step: decision, ver: identity.version, note: words || "Owner approved this exact preview version in dashboard. Not posted.", review: { ...identity, requestId: id, requestedBy: login, requestedAt: new Date().toISOString() } };
-    if (!current || !canReview(current) || !matchesReview(current, news)) throw new store.Problem("changed review");
+    if (!current || !canReview(current) || !matchesReview(current, news) || identity.qcSha !== current.qcSha) throw new store.Problem("changed review");
     return { batch: video.batch, at: new Date(Date.now() + 7 * 3600000).toISOString().slice(0, -1), v: { [video.number]: news } };
   });
   redraw();

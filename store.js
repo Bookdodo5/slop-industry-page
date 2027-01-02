@@ -16,11 +16,12 @@ export const all = folder => [...records].filter(([path]) => path.startsWith(`da
   .map(([path, { data }]) => ({ ...data, id: path.slice(path.lastIndexOf("/") + 1, -5) }));
 export const file = name => records.get("data/" + name)?.data;
 export const has = path => media.has(path);
-export const mediaBlobSha = path => media.get(path);
+export const mediaBlobSha = path => media.get(path) ?? (/^repo\/docs\/creative-benchmarks\/[A-Za-z0-9_-]+\.md$/.test(path) ? records.get(path)?.sha : undefined);
+export const recordSha = path => records.get("data/" + path)?.sha;
 export const mode = () => way?.name;
 
 /* ---------- the guides of the repository that the page shows: kept as "repo/" and their place. The same words stand in records.mjs ---------- */
-const isGuide = path => /^(AGENTS|README)\.md$|^channels\/[^/]+\/(README|how-it-is-made|style|voice)\.md$|^(common\/)?(rules|writing|docs)\/[^/]+\.md$/.test(path);
+const isGuide = path => /^docs\/creative-benchmarks\/[A-Za-z0-9_-]+\.md$/.test(path) || /^(AGENTS|README)\.md$|^channels\/[^/]+\/(README|how-it-is-made|style|voice)\.md$|^(common\/)?(rules|writing|docs)\/[^/]+\.md$/.test(path);
 export const textAt = path => records.get("repo/" + path)?.data;
 export const guidePaths = () => [...records.keys()].filter(path => path.startsWith("repo/")).map(path => path.slice(5));
 
@@ -88,7 +89,7 @@ function github({ repo, key }) {
           if (type === "blob" && whole.startsWith(FOLDER + "/")) files.set(whole.slice(FOLDER.length + 1), sha);
           else if (type === "blob" && isGuide(whole)) files.set("repo/" + whole, sha);
           // Only the folders the page shows are asked for, never the whole repository.
-          if (type === "tree" && !deep && (`${FOLDER}/`.startsWith(whole + "/") || /^((common\/)?(rules|writing|docs)|channels)$/.test(whole))) return read(sha, whole + "/", whole === FOLDER || whole === "channels");
+          if (type === "tree" && !deep && (`${FOLDER}/`.startsWith(whole + "/") || /^((common\/)?(rules|writing|docs)|channels|docs\/creative-benchmarks)$/.test(whole))) return read(sha, whole + "/", whole === FOLDER || whole === "channels");
         }));
       };
       await read("HEAD", "");

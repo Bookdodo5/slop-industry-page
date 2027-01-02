@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import {releaseGate,creativeProblems,creativeScope} from "./qc-gate.js";
+import {validAudit,validVideo} from "./qc-fixture.js";
+import {creativeFixture} from "./creative-fixture.js";
+const f=creativeFixture();
+assert.equal(releaseGate(validVideo,validAudit).ok,true,"non-scoped legacy remains unaffected");
+assert.equal(releaseGate(f.video,{...f.audit,creative:undefined},f.blob).state,"pending","scoped technical-only cannot Ready");
+assert.deepEqual(creativeProblems(f.audit,"getmai"),[]);
+assert.equal(releaseGate(f.video,f.audit,f.blob).ok,true,"exact signed synthetic creative example passes");
+const bad=(edit,name)=>{const a=structuredClone(f.audit);edit(a.creative);assert.equal(releaseGate(f.video,a,f.blob).ok,false,name)};
+bad(c=>delete c.pilot,"missing pilot");
+bad(c=>c.pilot.durationMs=5000,"short pilot");
+bad(c=>c.pilot.reviewer=f.audit.producer,"producer pretending independent");
+bad(c=>c.pilot.status="fail","pilot fail");
+bad(c=>c.final.watchedWithAudio=false,"no actual audible audition");
+bad(c=>delete c.final.audioEvidence,"missing actual audible voice/SFX observations");
+bad(c=>c.final.audioEvidence.method="ffprobe","objective timing not auditory review");
+const pending=structuredClone(f.audit);pending.creative.final.status="pending";pending.creative.final.watchedWithAudio=false;assert.equal(releaseGate(f.video,pending,f.blob).state,"pending");
+bad(c=>c.final.checks.visualHierarchy=false,"lower quality final rejected");
+bad(c=>c.final.masterSha256="f".repeat(64),"stale final");
+bad(c=>c.final.preview.sha256="f".repeat(64),"changed final preview");
+bad(c=>c.benchmark.id="wrong","wrong benchmark");
+bad(c=>c.final.benchmark={...c.final.benchmark,sha256:"f".repeat(64)},"reviewer inspected different benchmark bytes");
+bad(c=>c.benchmark.sources[Object.keys(c.benchmark.sources)[0]]="f".repeat(40),"forged native source");
+bad(c=>c.fewShot.examples.pop(),"missing few-shot example");
+bad(c=>c.fewShot.contrasts=[],"missing failed Astra contrast");
+bad(c=>c.final.evidence.pop(),"missing comparative observation");
+bad(c=>c.final.pilot.gitBlob="f".repeat(40),"changed pilot");
+assert.equal(releaseGate(f.video,f.audit,path=>path.includes("pilot")?"f".repeat(40):f.blob(path)).ok,false,"pilot blob mismatch");
+assert.equal(releaseGate(f.video,f.audit,path=>path.includes("fewshot")?"f".repeat(40):f.blob(path)).ok,false,"few-shot pack mismatch");
+for(const [scope,batch] of [["fkptech","fkptech-202701020422"],["dirty69","dirty69-202701020442"],["potential","potential-20270102-wide"]]){
+ const one=creativeFixture(scope,batch);assert.equal(creativeScope(batch),scope);assert.equal(releaseGate(one.video,one.audit,one.blob).ok,true,scope);
+ if(scope==="dirty69"){const old=structuredClone(one.audit);old.creative.fewShot.comedy[0].source="channels/dirty69/scripts/5-hoodie.md";assert.equal(releaseGate(one.video,old,one.blob).ok,false,"old draft is not actual final comedy source");one.audit.creative.fewShot.comedy.pop();assert.equal(releaseGate(one.video,one.audit,one.blob).ok,false,"dirty required source script comedy examples");}
+}
+console.log("Creative gate tests passed: scoped fail-closed, exact independent pilot/final, benchmark/few-shot identities, rubric, Dirty script comedy and legacy compatibility");
+const objective=structuredClone(f.audit);
+objective.creative.final.watchedWithAudio=false;
+objective.creative.final.audioEvidence={audiblePlaybackVerified:false,accessLimitation:"Independent reviewer has no actual audible playback access",method:"Decoded exact mix and Thai ASR aligned against script and cue timings",decoded:true,peakDbfs:-1.8,clippedSamples:0,mixDurationMs:objective.durationMs,cueAlignment:"Contact cue at 0.5 seconds aligned to the visual event",atMs:500,voiceExpected:true,spokenContent:"ASR matches expected spoken words at relevant beat",voiceTiming:"Word timestamps match the physical action within 100 ms"};
+const result=releaseGate(f.video,objective,f.blob);assert.equal(result.ok,true);assert.equal(result.audioUnverified,true);assert(result.reason.includes("audible playback unverified"));
+objective.creative.final.audioEvidence.spokenContent="";assert.equal(releaseGate(f.video,objective,f.blob).ok,false);

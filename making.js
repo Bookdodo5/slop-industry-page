@@ -132,7 +132,7 @@ function readyClip(id) {
   const version = shortVersion(video.version);
   return [el("div", { className: "review-clip" },
     button("‹ Ready list", openReadyList, "review-back"),
-    el("header", { className: "review-clip-heading" }, el("p", { className: "review-badge" }, "QC passed · Not approved or posted"),
+    el("header", { className: "review-clip-heading" }, el("p", { className: "review-badge" }, video.audioUnverified ? "Visual QC passed · Audio listening unverified · Not approved or posted" : "QC passed · Not approved or posted"),
       el("h2", { className: "hand" }, video.title),
       el("p", { className: "soft review-clip-meta" }, [video.channel?.n, worker(video), version ? `Rev ${version}` : ""].filter(Boolean).join(" · "))),
     reviewPreviewAction(video), reviewControls(video, previewOf(video.preview)),
